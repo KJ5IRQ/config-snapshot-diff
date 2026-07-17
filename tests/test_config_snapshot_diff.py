@@ -46,6 +46,44 @@ class ConfigSnapshotDiffTests(unittest.TestCase):
             ],
         )
 
+    def test_dotenv_ignores_comments_and_supports_export(self):
+        values = diff.parse_dotenv(
+            "# generated\nexport HOST = example.test\nPORT=8080\nEMPTY=\n", "service.env"
+        )
+        self.assertEqual(values, {"EMPTY": "", "HOST": "example.test", "PORT": "8080"})
+        with self.assertRaisesRegex(diff.SnapshotInputError, "duplicate dotenv key"):
+            diff.parse_dotenv("PORT=80\nPORT=443\n", "duplicate.env")
+
+    def test_dotenv_auto_format_and_ignore_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            before = Path(directory) / "before.env"
+            after = Path(directory) / "after.env"
+            before.write_text("HOST=example.test\nTOKEN=old\n", encoding="utf-8")
+            after.write_text("HOST=example.test\nTOKEN=new\n", encoding="utf-8")
+            report = diff.compare_files(before, after, ignored_paths=["/TOKEN"])
+        self.assertEqual(report, {"changes": []})
+
+    def test_auto_format_rejects_mismatched_snapshot_types(self):
+        with tempfile.TemporaryDirectory() as directory:
+            before = self.write_json(directory, "before.json", {"HOST": "example.test"})
+            after = Path(directory) / "after.env"
+            after.write_text("HOST=example.test\n", encoding="utf-8")
+            with self.assertRaisesRegex(diff.SnapshotInputError, "snapshot formats differ"):
+                diff.compare_files(before, after)
+
+    def test_ignore_path_filters_a_subtree_and_is_validated(self):
+        report = diff.compare_values(
+            {"service": {"port": 80, "token": "old"}},
+            {"service": {"port": 443, "token": "new"}},
+            ignored_paths=["/service/token"],
+        )
+        self.assertEqual(
+            report["changes"],
+            [{"after": 443, "before": 80, "kind": "changed", "path": "/service/port"}],
+        )
+        with self.assertRaisesRegex(diff.SnapshotInputError, "JSON Pointer"):
+            diff.compare_values({}, {}, ignored_paths=["service"])
+
     def test_invalid_json_is_a_snapshot_input_error(self):
         with tempfile.TemporaryDirectory() as directory:
             broken = Path(directory) / "broken.json"
@@ -80,6 +118,16 @@ class ConfigSnapshotDiffTests(unittest.TestCase):
                 status = diff.main([str(before), str(invalid)])
         self.assertEqual(status, 2)
         self.assertIn("error:", stderr.getvalue())
+
+    def test_cli_ignore_can_make_changed_snapshots_equivalent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            before = self.write_json(directory, "before.json", {"generated": {"id": "old"}})
+            after = self.write_json(directory, "after.json", {"generated": {"id": "new"}})
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                status = diff.main(["--ignore", "/generated", str(before), str(after)])
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(stdout.getvalue()), {"changes": []})
 
 
 if __name__ == "__main__":

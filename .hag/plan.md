@@ -10,7 +10,7 @@ Build a small local command that compares configuration snapshots without produc
 - Add standard-library unittest coverage for nested structures, key ordering, JSON Pointer escaping, arrays, type changes, invalid JSON, and CLI output/status.
 - Verify with `python3 -m unittest discover -s tests -v`, `python3 -m py_compile config_snapshot_diff.py`, and manual equivalent/different fixture runs.
 
-## 2. Add practical snapshot formats and comparison controls
+## 2. [x] Add practical snapshot formats and comparison controls
 
 - Evaluate TOML and dotenv support using only the standard library where feasible.
 - Add narrowly defined ignore-path controls only after the JSON output contract is tested and documented.
