@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "config-snapshot-diff"
 version = "0.1.0"
-description = "Deterministic semantic diffs for JSON configuration snapshots"
+description = "Deterministic semantic diffs for JSON and dotenv configuration snapshots"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}

@@ -1,6 +1,8 @@
 import contextlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,11 +10,22 @@ from pathlib import Path
 import config_snapshot_diff as diff
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
 class ConfigSnapshotDiffTests(unittest.TestCase):
     def write_json(self, directory, name, value):
         path = Path(directory) / name
         path.write_text(json.dumps(value), encoding="utf-8")
         return path
+
+    def run_cli(self, *args):
+        return subprocess.run(
+            [sys.executable, str(PROJECT_ROOT / "config_snapshot_diff.py"), *args],
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+        )
 
     def test_object_key_order_is_equivalent(self):
         report = diff.compare_values(
@@ -128,6 +141,39 @@ class ConfigSnapshotDiffTests(unittest.TestCase):
                 status = diff.main(["--ignore", "/generated", str(before), str(after)])
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(stdout.getvalue()), {"changes": []})
+
+    def test_cli_subprocess_help_version_and_output_modes(self):
+        help_result = self.run_cli("--help")
+        self.assertEqual(help_result.returncode, 0)
+        self.assertIn("--format", help_result.stdout)
+        self.assertIn("--ignore", help_result.stdout)
+        version_result = self.run_cli("--version")
+        self.assertEqual(version_result.stdout, f"config-snapshot-diff {diff.VERSION}\n")
+
+        with tempfile.TemporaryDirectory() as directory:
+            before = self.write_json(directory, "before.json", {"value": 1})
+            after = self.write_json(directory, "after.json", {"value": 2})
+            compact = self.run_cli(str(before), str(after))
+            repeat = self.run_cli(str(before), str(after))
+            pretty = self.run_cli("--pretty", str(before), str(after))
+        self.assertEqual(compact.returncode, 1)
+        self.assertEqual(compact.stdout, repeat.stdout)
+        self.assertEqual(compact.stdout.rstrip("\n"), json.dumps(
+            json.loads(compact.stdout), separators=(",", ":"), sort_keys=True
+        ))
+        self.assertEqual(pretty.returncode, 1)
+        self.assertEqual(json.loads(pretty.stdout), json.loads(compact.stdout))
+        self.assertIn('\n  "changes": [', pretty.stdout)
+
+    def test_cli_subprocess_input_failure_is_exit_two(self):
+        with tempfile.TemporaryDirectory() as directory:
+            before = self.write_json(directory, "before.json", {})
+            invalid = Path(directory) / "invalid.json"
+            invalid.write_text("{", encoding="utf-8")
+            result = self.run_cli(str(before), str(invalid))
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("error:", result.stderr)
 
 
 if __name__ == "__main__":

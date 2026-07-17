@@ -14,3 +14,8 @@ Build a small local command that compares configuration snapshots without produc
 
 - Evaluate TOML and dotenv support using only the standard library where feasible.
 - Add narrowly defined ignore-path controls only after the JSON output contract is tested and documented.
+
+## 3. [x] Verify the distributed command boundary
+
+- Add subprocess tests for help, version, compact and pretty output, deterministic output, and input failure exit status.
+- Verify a fresh virtual-environment install exposes `config-snapshot-diff` and performs a real snapshot comparison.
