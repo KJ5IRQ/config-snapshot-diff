@@ -7,7 +7,7 @@ name = "config-snapshot-diff"
 version = "0.1.0"
 description = "Deterministic semantic diffs for JSON and dotenv configuration snapshots"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = {text = "MIT"}
 
 [project.scripts]
