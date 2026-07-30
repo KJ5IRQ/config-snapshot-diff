@@ -37,9 +37,9 @@ variables. It accepts blank lines, full-line `#` comments, `KEY=VALUE`, and
 malformed lines are input errors. Values are trimmed strings, and inline comments
 and quotes are literal values.
 
-TOML is not accepted. Python 3.10 is a supported runtime and does not provide the
-standard-library `tomllib` parser; adding TOML would require either raising the
-minimum Python version or taking a runtime dependency.
+TOML is not accepted. The project requires Python 3.11+, which provides the
+standard-library `tomllib` parser; TOML support is intentionally excluded to
+keep the input format simple and unambiguous.
 
 Use repeatable `--ignore JSON_POINTER` controls to suppress a path and all of its
 descendants. Paths use RFC 6901 JSON Pointer syntax. For example,
